@@ -1321,17 +1321,24 @@ async function saveEditedProduct() {
         return;
     }
 
-    const getBase64 = (file) => new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.readAsDataURL(file);
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = error => reject(error);
-    });
+    // Disable the save button to show it's working
+    const saveBtn = document.querySelector('button[onclick="saveEditedProduct()"]');
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerText = 'Saving...';
+    }
 
     try {
-        let base64Image = undefined; // Undefined means "don't change the image"
+        let base64Image = undefined; // Undefined means "keep the current image"
+
+        // If a new file was selected, convert it to Base64
         if (imageFile) {
-            base64Image = await getBase64(imageFile); // If a new file is chosen, use it
+            base64Image = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(imageFile);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
         }
 
         const token = localStorage.getItem('token');
@@ -1343,21 +1350,27 @@ async function saveEditedProduct() {
             },
             body: JSON.stringify({
                 name, category, price, unit, size, stock,
-                image: base64Image // If undefined, backend keeps the old image
+                image: base64Image // This will now definitely be the Base64 string
             })
         });
 
         const data = await res.json();
+        
         if (data.success) {
-            showToast('✅ Product updated');
+            showToast('✅ Product updated successfully');
             cancelEditProduct();
             renderDistributorProducts(data.products || []);
         } else {
-            showToast('❌ ' + (data.error || 'Failed'));
+            showToast('❌ ' + (data.error || 'Failed to update'));
         }
     } catch (e) {
-        console.error(e);
-        showToast('❌ Network error');
+        console.error("Error saving product:", e);
+        showToast('❌ Network error while saving');
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerText = '💾 Save Changes';
+        }
     }
 }
 
