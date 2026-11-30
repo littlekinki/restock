@@ -688,27 +688,32 @@ export default function DistributorScreen() {
   };
 
   const pickProductImage = async () => {
-    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
-    if (permissionResult.granted === false) {
-      Alert.alert('Permission required', 'You need to allow access to your photos to upload an image.');
-      return;
-    }
+    try {
+      // 1. Ask for permission
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      
+      if (permissionResult.granted === false) {
+        Alert.alert('Permission Required', 'You need to allow access to your photos to upload an image.');
+        return;
+      }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1], // Square image for products
-      quality: 0.5, // Compress to save database space
-      base64: true, // Convert to Base64 string
-    });
+      // 2. Open the picker
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.5, // Compress the image so it doesn't crash the database
+        base64: true,
+      });
 
-    console.log('📷 Picker result:', result);
-
-    if (!result.canceled) {
-      // Save the base64 string to state
-      const base64Image = `data:image/jpeg;base64,${result.assets[0].base64}`;
-      setNewProduct({ ...newProduct, image: base64Image });
+      // 3. Handle the result
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const base64Image = `data:image/jpeg;base64,${result.assets[0].base64}`;
+        setNewProduct({ ...newProduct, image: base64Image });
+      }
+    } catch (error) {
+      console.error("Image Picker Error:", error);
+      Alert.alert('Error', 'Could not open the image gallery. Please check app permissions.');
     }
   };
 
