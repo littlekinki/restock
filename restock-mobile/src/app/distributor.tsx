@@ -687,46 +687,25 @@ export default function DistributorScreen() {
     return new Date(dateStr).toLocaleDateString();
   };
 
-  const pickProductImage = async () => {
-    try {
-      console.log("📸 Opening image picker...");
+const pickProductImage = async () => {
+  try {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
 
-      // 1. Ask for permission
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      
-      console.log("📸 Permission status:", permissionResult);
-
-      if (permissionResult.granted === false) {
-        Alert.alert(
-          '📷 Permission Required', 
-          'Restock needs access to your photos to upload product images. Please go to Settings > Apps > Restock > Permissions and allow Photos/Media.',
-          [{ text: 'OK' }]
-        );
-        return;
-      }
-
-      // 2. Open the picker
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.5, // Compress to save space
-        base64: true, // Important for your backend
-      });
-
-      console.log("📸 Picker result:", result.canceled ? "Canceled by user" : "Image selected");
-
-      // 3. Handle the result
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const base64Image = `data:image/jpeg;base64,${result.assets[0].base64}`;
-        setNewProduct({ ...newProduct, image: base64Image });
-        console.log("📸 Image set successfully");
-      }
-    } catch (error) {
-      console.error("📸 Image Picker Error:", error);
-      Alert.alert('❌ Error', 'Could not open the image gallery. Please ensure permissions are allowed in your phone settings.');
+    if (!result.canceled && result.assets && result.assets.length > 0) {
+      const base64Image = `data:image/jpeg;base64,${result.assets[0].base64}`;
+      setNewProduct({ ...newProduct, image: base64Image });
     }
-  };
+  } catch (error) {
+    console.error("Image Picker Error:", error);
+    Alert.alert('Error', 'Could not open the image gallery.');
+  }
+};
 
   // ============================================================
   // SAVE NEW PRODUCT

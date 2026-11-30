@@ -1259,6 +1259,81 @@ function renderDistributorProducts(products) {
     `;
 }
 
+async function adminAddProduct() {
+    if (!currentDistributorId) {
+        showToast('❌ Please select a distributor first');
+        return;
+    }
+
+    const name = document.getElementById('apName').value.trim();
+    const category = document.getElementById('apCategory').value;
+    const price = document.getElementById('apPrice').value;
+    const unit = document.getElementById('apUnit').value;
+    const size = document.getElementById('apSize').value.trim();
+    const stock = document.getElementById('apStock').value;
+    const imageInput = document.getElementById('apImage'); 
+    const imageFile = imageInput ? imageInput.files[0] : null;
+
+    if (!name || !price || !stock) {
+        showToast('⚠️ Please fill in name, price, and stock');
+        return;
+    }
+
+    const saveBtn = document.querySelector('button[onclick="adminAddProduct()"]');
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerText = 'Saving...';
+    }
+
+    try {
+        let base64Image = null;
+        if (imageFile) {
+            base64Image = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(imageFile);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${API_URL}/admin/distributors/${currentDistributorId}/products`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                name, category, price: Number(price), unit, size, stock: Number(stock), image: base64Image
+            })
+        });
+
+        const data = await res.json();
+        
+        if (data.success) {
+            showToast('✅ Product added');
+            // Reset form
+            document.getElementById('apName').value = '';
+            document.getElementById('apPrice').value = '';
+            document.getElementById('apStock').value = '';
+            if (imageInput) imageInput.value = ''; // Reset the image input
+            
+            // Re-render list
+            renderDistributorProducts(data.products || []);
+        } else {
+            showToast('❌ ' + (data.error || 'Failed'));
+        }
+    } catch (e) {
+        console.error(e);
+        showToast('❌ Network error');
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerText = 'Save Product';
+        }
+    }
+}
+
 let editingProductIndex = null;
 
 async function adminEditProduct(index) {
