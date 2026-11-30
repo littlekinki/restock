@@ -27,6 +27,7 @@ const productRequestRoutes = require('./routes/productRequests');
 const chatRoutes = require('./routes/chat');
 const adminRoutes = require('./routes/admin');
 const notificationRoutes = require('./routes/notifications');
+const searchRoutes = require('./routes/search');
 
 app.use('/api/orders', aiOrderRoutes);
 app.use('/api/orders', orderRoutes);
@@ -40,6 +41,7 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/geocode', require('./routes/geocode'));
+app.use('/api/search', searchRoutes);
 
 // Health check
 app.get('/', (req, res) => {

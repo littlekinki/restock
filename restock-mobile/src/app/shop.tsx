@@ -157,9 +157,9 @@ export default function ShopScreen() {
   // ============================================================
   // SEARCH PRODUCTS (in Shop tab)
   // ============================================================
-  const runShopSearch = (term) => {
-    const q = (term ?? shopSearch).trim().toLowerCase();
-    setShopSearch(term ?? shopSearch);
+  const runShopSearch = async (term) => {
+    const q = (term ?? shopSearch).trim();
+    setShopSearch(q);
 
     if (!q) {
       setShopResults([]);
@@ -167,17 +167,24 @@ export default function ShopScreen() {
       return;
     }
 
-    const results = products.filter(p =>
-      p.name?.toLowerCase().includes(q) ||
-      p.category?.toLowerCase().includes(q)
-    );
-    setShopResults(results);
-    setShopSearched(true);
-  };
-
-  const quickShopSearch = (term) => {
-    setShopSearch(term);
-    runShopSearch(term);
+    setLoading(true);
+    try {
+      const token = await AsyncStorage.getItem('token');
+      const response = await fetch(`${API_URL}/search?q=${encodeURIComponent(q)}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await response.json();
+      
+      if (data.success) {
+        setShopResults(data.products);
+        setShopSearched(true);
+      }
+    } catch (error) {
+      console.error('Search error:', error);
+      Alert.alert('❌ Error', 'Could not search for products right now.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   // ============================================================
@@ -1394,7 +1401,7 @@ export default function ShopScreen() {
                   style={styles.recCard}
                   onPress={() => {
                     setActiveTab('shop');
-                    setTimeout(() => quickShopSearch(product.name), 100);
+                    setTimeout(() => runShopSearch(product.name), 100);
                   }}
                 >
                   <View style={styles.recImagePlaceholder}>
@@ -1591,8 +1598,12 @@ export default function ShopScreen() {
             placeholder="🔍 Search (e.g., Indomie, Peak Milk)"
             placeholderTextColor="#ADB5BD"
             value={shopSearch}
-            onChangeText={setShopSearch}
-            onSubmitEditing={() => runShopSearch()}
+            onChangeText={(text) => {
+              setShopSearch(text);
+              // Auto-search as they type
+              runShopSearch(text); 
+            }}
+            onSubmitEditing={() => runShopSearch(shopSearch)}
             returnKeyType="search"
           />
         </View>
@@ -1624,7 +1635,7 @@ export default function ShopScreen() {
             <TouchableOpacity
               key={tag}
               style={styles.chip}
-              onPress={() => quickShopSearch(tag)}
+              onPress={() => runShopSearch(tag)}
             >
               <Text style={styles.chipText}>{tag}</Text>
             </TouchableOpacity>
