@@ -690,7 +690,7 @@ export default function DistributorScreen() {
 const pickProductImage = async () => {
   try {
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'], // ✅ Use the new array format
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.5,
