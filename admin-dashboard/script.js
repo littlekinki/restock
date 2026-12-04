@@ -588,12 +588,23 @@ async function loadAllDistributors() {
                            <span class="user-stat">📦 ${dist.products?.length || 0} products</span>
                            <span class="user-stat">🛒 ${dist.totalOrders || 0} orders</span>
                            <span class="user-stat">💰 ₦${(dist.totalRevenue || 0).toLocaleString()}</span>
+                           
+                           <!-- ✅ ADD OWED BADGE -->
+                           ${dist.unpaidAmount > 0 ? `<span class="user-stat" style="color: #E65100; font-weight: bold; background: #FFF3E0; padding: 2px 6px; border-radius: 4px;">Owed: ₦${(dist.unpaidAmount || 0).toLocaleString()}</span>` : ''}
+
                            ${dist.address?.lat === 0 || !dist.address?.lat ? `
                                <button class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; margin-top: 4px; background: #FFF3E0; color: #E65100;"
                                    onclick="event.stopPropagation(); fixUserLocation('distributor', '${dist._id}', this)">
                                   📍 Fix Location
                                </button>
                            ` : ''}
+
+                           <!-- ✅ ADD PAYOUT BUTTON -->
+                           <button class="btn btn-primary" style="padding: 4px 8px; font-size: 11px; margin-top: 4px; background: #E65100; color: white; border: none;"
+                               onclick="event.stopPropagation(); openPayoutModal('${dist._id}', '${dist.businessName.replace(/'/g, "\\'")}', ${dist.unpaidAmount || 0})">
+                               💰 Payout
+                           </button>
+
                            <span class="expand-toggle">▼</span>
                        </div>
                    </div>
@@ -1446,6 +1457,110 @@ async function saveEditedProduct() {
             saveBtn.disabled = false;
             saveBtn.innerText = '💾 Save Changes';
         }
+    }
+}
+
+// ============================================================
+// PAYOUTS
+// ============================================================
+let currentPayoutDistributorId = null;
+
+async function openPayoutModal(distributorId, name, unpaidAmount) {
+    currentPayoutDistributorId = distributorId;
+    document.getElementById('payoutDistName').innerText = name;
+    document.getElementById('payoutTotalOwed').innerText = '₦' + (unpaidAmount || 0).toLocaleString();
+    document.getElementById('payoutModal').style.display = 'flex';
+    
+    // Load the unpaid delivered orders
+    await loadPayoutOrders(distributorId);
+}
+
+function closePayoutModal() {
+    document.getElementById('payoutModal').style.display = 'none';
+    currentPayoutDistributorId = null;
+}
+
+async function loadPayoutOrders(distributorId) {
+    const listWrap = document.getElementById('payoutOrdersList');
+    listWrap.innerHTML = '<p style="color: #999;">Loading orders...</p>';
+    
+    try {
+        const token = localStorage.getItem('token');
+        // We use the existing distributors endpoint to get the list
+        const res = await fetch(`${API_URL}/distributors/${distributorId}/earnings`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (!data.success) {
+            listWrap.innerHTML = '<p style="color: red;">Failed to load earnings</p>';
+            return;
+        }
+
+        // Filter only delivered, unpaid orders
+        const unpaidOrders = (data.breakdown || []).filter(o => 
+            o.status === 'delivered' && !o.paidToDistributor
+        );
+
+        if (unpaidOrders.length === 0) {
+            listWrap.innerHTML = '<p style="color: #2ECC71; font-weight: 600;">✅ All delivered orders have been paid!</p>';
+            document.getElementById('markPaidBtn').style.display = 'none';
+            return;
+        }
+
+        document.getElementById('markPaidBtn').style.display = 'block';
+
+        listWrap.innerHTML = unpaidOrders.map(o => `
+            <div style="padding: 12px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <strong>#${o.orderId}</strong>
+                    <p style="margin: 4px 0 0 0; font-size: 12px; color: #666;">
+                        ${o.shopName} • ${new Date(o.createdAt).toLocaleDateString()}
+                    </p>
+                </div>
+                <div style="text-align: right;">
+                    <p style="margin: 0; font-weight: 700;">₦${(o.total || 0).toLocaleString()}</p>
+                </div>
+            </div>
+        `).join('');
+    } catch (error) {
+        console.error(error);
+        listWrap.innerHTML = '<p style="color: red;">Error loading orders</p>';
+    }
+}
+
+async function processPayout() {
+    if (!currentPayoutDistributorId) return;
+    
+    const confirmMsg = 'Are you sure you want to mark all delivered orders as paid? This cannot be undone.';
+    if (!confirm(confirmMsg)) return;
+
+    const btn = document.getElementById('markPaidBtn');
+    btn.disabled = true;
+    btn.innerText = 'Processing...';
+
+    try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${API_URL}/admin/distributors/${currentPayoutDistributorId}/pay`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+            showToast('✅ ' + data.message);
+            closePayoutModal();
+            // Refresh the distributors list to update the Owed amount
+            loadAllDistributors(); 
+        } else {
+            showToast('❌ ' + (data.error || 'Failed'));
+        }
+    } catch (error) {
+        console.error(error);
+        showToast('❌ Network error');
+    } finally {
+        btn.disabled = false;
+        btn.innerText = '✅ Mark All Delivered Orders as Paid';
     }
 }
 

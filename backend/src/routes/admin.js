@@ -311,4 +311,44 @@ router.patch('/fix-location/:role/:id', auth, adminOnly, async (req, res) => {
     }
 });
 
+// ============================================================
+// MARK DISTRIBUTOR AS PAID
+// ============================================================
+router.put('/distributors/:id/pay', auth, async (req, res) => {
+    try {
+        const distributorId = req.params.id;
+        
+        // Find all delivered orders for this distributor that haven't been paid yet
+        const unpaidOrders = await Order.find({
+            distributorId: distributorId,
+            status: 'delivered',
+            paidToDistributorAt: null
+        });
+
+        if (unpaidOrders.length === 0) {
+            return res.json({ success: true, message: 'No unpaid orders found' });
+        }
+
+        const now = new Date();
+        let totalPaid = 0;
+
+        // Mark each as paid
+        for (const order of unpaidOrders) {
+            order.paidToDistributorAt = now;
+            order.paidToDistributorAmount = order.total || 0;
+            totalPaid += order.total || 0;
+            await order.save();
+        }
+
+        res.json({ 
+            success: true, 
+            message: `Paid ₦${totalPaid.toLocaleString()} for ${unpaidOrders.length} orders`,
+            totalPaid 
+        });
+    } catch (error) {
+        console.error('Mark paid error:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
 module.exports = router;

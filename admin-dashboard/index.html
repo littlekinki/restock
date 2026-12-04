@@ -358,6 +358,28 @@
             </section>
         </main>
     </div>
+    <div id="payoutModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: white; width: 90%; max-width: 600px; border-radius: 12px; padding: 24px; max-height: 80vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">💰 Payouts: <span id="payoutDistName"></span></h2>
+                <button onclick="closePayoutModal()" style="background: none; border: none; font-size: 24px; cursor: pointer;">✕</button>
+            </div>
+            
+            <div style="background: #FFF3E0; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+                <p style="margin: 0; font-size: 14px; color: #666;">Total Unpaid Amount</p>
+                <p style="margin: 4px 0 0 0; font-size: 28px; font-weight: 700; color: #E65100;" id="payoutTotalOwed">₦0</p>
+            </div>
+
+            <button id="markPaidBtn" class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 16px; background: #2ECC71;" onclick="processPayout()">
+                ✅ Mark All Delivered Orders as Paid
+            </button>
+
+            <h3 style="margin-top: 24px; font-size: 16px;">Recent Delivered Orders</h3>
+            <div id="payoutOrdersList" style="margin-top: 12px;">
+                <!-- Orders will load here -->
+            </div>
+        </div>
+    </div>
     <script src="./script.js"></script>
 </body>
 </html>
