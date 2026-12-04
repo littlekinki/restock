@@ -57,7 +57,9 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 240
         }
-      ]
+      ],
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
