@@ -124,11 +124,10 @@ router.post('/', auth, async (req, res) => {
         console.log('✅ Order created:', order._id);
         
         // ============================================================
-        // ✅ ADD THIS: Update the shop's outstanding balance
+        //  Update the shop's outstanding balance
         //  ============================================================
-        const shop = await Shop.findById(orderData.shopId);
         if (shop) {
-          shop.totalOutstanding = (shop.totalOutstanding || 0) + orderData.total;
+          shop.totalOutstanding = (shop.totalOutstanding || 0) + order.total; // Use order.total, not orderData.total
           await shop.save();
         }
 
@@ -142,8 +141,8 @@ router.post('/', auth, async (req, res) => {
 
         // ✅ IN-APP NOTIFICATIONS
         try {
-            const shop = await Shop.findById(shopId);
-            if (shop) await notificationService.notifyShopOrderPlaced(shop, order);
+            const shopForNotif = await Shop.findById(shopId); // <-- Changed 'shop' to 'shopForNotif'
+            if (shopForNotif) await notificationService.notifyShopOrderPlaced(shopForNotif, order);
             if (distributor) await notificationService.notifyDistributorNewOrder(distributor, order);
         } catch (notifError) {
             console.error('⚠️ Notification create failed:', notifError.message);
