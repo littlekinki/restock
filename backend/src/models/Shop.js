@@ -28,6 +28,8 @@ const shopSchema = new mongoose.Schema({
   totalOrders: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
 
+  totalOutstanding: { type: Number, default: 0 },  
+
   notificationPrefs: {
     sms: { type: Boolean, default: true },
     push: { type: Boolean, default: true }

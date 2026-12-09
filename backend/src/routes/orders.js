@@ -122,6 +122,15 @@ router.post('/', auth, async (req, res) => {
 
         await order.save();
         console.log('✅ Order created:', order._id);
+        
+        // ============================================================
+        // ✅ ADD THIS: Update the shop's outstanding balance
+        //  ============================================================
+        const shop = await Shop.findById(orderData.shopId);
+        if (shop) {
+          shop.totalOutstanding = (shop.totalOutstanding || 0) + orderData.total;
+          await shop.save();
+        }
 
         // ✅ SEND SMS NOTIFICATION
         try {

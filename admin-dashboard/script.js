@@ -506,12 +506,20 @@ async function loadAllShops() {
                             <span class="user-status ${shop.isActive ? 'active' : 'inactive'}">${shop.isActive ? 'Active' : 'Inactive'}</span>
                             <span class="user-stat">🛒 ${shop.totalOrders || 0} orders</span>
                             <span class="user-stat">💰 ₦${(shop.totalSpent || 0).toLocaleString()} spent</span>
+                            <span class="user-stat" style="color: ${shop.totalOutstanding > 0 ? '#E65100' : '#2ECC71'}; font-weight: bold;">
+                                Owed: ₦${(shop.totalOutstanding || 0).toLocaleString()}
+                            </span>
+                            <button class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; margin-top: 4px;"
+                                onclick="event.stopPropagation(); openRecordPaymentModal('${shop._id}', '${shop.businessName.replace(/'/g, "\\'")}', ${shop.totalOutstanding || 0})">
+                                💵 Record Payment
+                            </button>
                             ${shop.address?.lat === 0 || !shop.address?.lat ? `
                                 <button class="btn btn-outline" style="padding: 4px 8px; font-size: 11px; margin-top: 4px; background: #FFF3E0; color: #E65100;"
                                     onclick="event.stopPropagation(); fixUserLocation('shop', '${shop._id}', this)">
                                    📍 Fix Location
                                 </button>
                             ` : ''}
+
 
                             <span class="expand-toggle">▼</span>
                         </div>
@@ -1625,4 +1633,67 @@ if (checkAuth()) {
     
     // Auto-refresh every 30 seconds
     setInterval(fetchData, 30000);
+}
+
+// ============================================================
+// RECORD PAYMENT LOGIC
+// ============================================================
+let currentShopId = null;
+
+function openRecordPaymentModal(shopId, shopName, currentOwed) {
+    currentShopId = shopId;
+    document.getElementById('rpShopName').innerText = shopName;
+    document.getElementById('rpCurrentOwed').innerText = '₦' + (currentOwed || 0).toLocaleString();
+    document.getElementById('rpAmount').value = '';
+    document.getElementById('rpReference').value = '';
+    document.getElementById('recordPaymentModal').style.display = 'flex';
+}
+
+function closeRecordPaymentModal() {
+    document.getElementById('recordPaymentModal').style.display = 'none';
+    currentShopId = null;
+}
+
+async function submitPayment() {
+    if (!currentShopId) return;
+
+    const amount = parseFloat(document.getElementById('rpAmount').value);
+    const method = document.getElementById('rpMethod').value;
+    const reference = document.getElementById('rpReference').value.trim();
+
+    if (!amount || amount <= 0) {
+        showToast('⚠️ Please enter a valid amount');
+        return;
+    }
+
+    const btn = document.querySelector('#recordPaymentModal .btn-primary');
+    btn.disabled = true;
+    btn.innerText = 'Saving...';
+
+    try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(`${API_URL}/admin/shops/${currentShopId}/payments`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ amount, method, reference })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+            showToast('✅ Payment recorded successfully');
+            closeRecordPaymentModal();
+            loadAllShops(); // Refresh the list to show the new balance
+        } else {
+            showToast('❌ ' + (data.error || 'Failed'));
+        }
+    } catch (e) {
+        console.error(e);
+        showToast('❌ Network error');
+    } finally {
+        btn.disabled = false;
+        btn.innerText = '💾 Save Payment';
+    }
 }

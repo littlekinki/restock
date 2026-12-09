@@ -380,6 +380,47 @@
             </div>
         </div>
     </div>
+
+    <!-- Record Payment Modal -->
+    <div id="recordPaymentModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: white; width: 90%; max-width: 500px; border-radius: 12px; padding: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">💵 Record Payment</h2>
+                <button onclick="closeRecordPaymentModal()" style="background: none; border: none; font-size: 24px; cursor: pointer;">✕</button>
+            </div>
+            
+            <p style="margin-bottom: 16px; font-size: 14px; color: #666;">
+                Recording payment for: <strong id="rpShopName" style="color: #000;"></strong>
+            </p>
+            <p style="margin-bottom: 16px; font-size: 14px; color: #666;">
+                Current Owed: <strong id="rpCurrentOwed" style="color: #E65100;"></strong>
+            </p>
+
+            <div style="margin-bottom: 12px;">
+                <label style="font-size: 13px; font-weight: 600;">Amount Paid (₦)</label>
+                <input type="number" id="rpAmount" style="width: 100%; padding: 10px; border: 1px solid var(--gray-300); border-radius: var(--radius); margin-top: 4px;" placeholder="e.g., 50000" />
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="font-size: 13px; font-weight: 600;">Payment Method</label>
+                <select id="rpMethod" style="width: 100%; padding: 10px; border: 1px solid var(--gray-300); border-radius: var(--radius); margin-top: 4px;">
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="cash">Cash</option>
+                    <option value="pos">POS</option>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 12px;">
+                <label style="font-size: 13px; font-weight: 600;">Reference (Optional)</label>
+                <input type="text" id="rpReference" style="width: 100%; padding: 10px; border: 1px solid var(--gray-300); border-radius: var(--radius); margin-top: 4px;" placeholder="e.g., GTB Ref 12345" />
+            </div>
+
+            <div style="margin-top: 20px; display: flex; gap: 8px; justify-content: flex-end;">
+                <button class="btn btn-outline" onclick="closeRecordPaymentModal()">Cancel</button>
+                <button class="btn btn-primary" style="background: #2ECC71;" onclick="submitPayment()">💾 Save Payment</button>
+            </div>
+        </div>
+    </div>
     <script src="./script.js"></script>
 </body>
 </html>

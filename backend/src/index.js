@@ -28,6 +28,7 @@ const chatRoutes = require('./routes/chat');
 const adminRoutes = require('./routes/admin');
 const notificationRoutes = require('./routes/notifications');
 const searchRoutes = require('./routes/search');
+const paymentRoutes = require('./routes/payments');
 
 app.use('/api/orders', aiOrderRoutes);
 app.use('/api/orders', orderRoutes);
@@ -39,6 +40,7 @@ app.use('/api/sms', smsRoutes);
 app.use('/api/product-requests', productRequestRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api', paymentRoutes); 
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/geocode', require('./routes/geocode'));
 app.use('/api/search', searchRoutes);

@@ -57,6 +57,10 @@ export default function ShopScreen() {
   const [orders, setOrders] = useState([]);
   const [stats, setStats] = useState({ total: 0, pending: 0, delivered: 0, spent: 0 });
 
+  // Payments data
+  const [payments, setPayments] = useState([]);
+  const [totalOutstanding, setTotalOutstanding] = useState(0);
+
   // Shop (browse) state
   const [shopSearch, setShopSearch] = useState('');
   const [shopResults, setShopResults] = useState([]);
@@ -103,6 +107,7 @@ export default function ShopScreen() {
     loadUser();
     loadProducts();
     loadOrders();
+    loadPayments();
     loadUnreadCount();
 
     // Poll unread count every 30 seconds
@@ -260,6 +265,31 @@ export default function ShopScreen() {
   };
 
   // ============================================================
+  // LOAD PAYMENTS
+  // ============================================================
+  const loadPayments = async () => {
+    try {
+      const token = await AsyncStorage.getItem('token');
+      const userData = await AsyncStorage.getItem('user');
+      const currentUser = JSON.parse(userData);
+      
+      if (!currentUser?.id) return;
+
+      const res = await fetch(`${API_URL}/shops/${currentUser.id}/payments`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      
+      if (data.success) {
+        setPayments(data.payments || []);
+        setTotalOutstanding(data.totalOutstanding || 0);
+      }
+    } catch (error) {
+      console.error('Load payments error:', error);
+    }
+  };
+
+  // ============================================================
   // LOAD SETTINGS DATA
   // ============================================================
   const loadSettingsData = async () => {
@@ -305,6 +335,7 @@ export default function ShopScreen() {
     setRefreshing(true);
     loadProducts();
     loadOrders();
+    loadPayments();
     loadUnreadCount();
   };
 
@@ -1259,6 +1290,21 @@ export default function ShopScreen() {
           <Text style={styles.heroEmoji}>📦</Text>
         </View>
 
+        {/* 🚨 OWED BALANCE BANNER 🚨 */}
+        {totalOutstanding > 0 && (
+          <TouchableOpacity 
+            style={{ backgroundColor: '#FFF3E0', padding: 16, borderRadius: 12, marginHorizontal: 16, marginBottom: 16, borderWidth: 1, borderColor: '#FFB74D', flexDirection: 'row', alignItems: 'center' }}
+            onPress={() => setActiveTab('settings')} // Or wherever you put the payment history
+          >
+            <Text style={{ fontSize: 24, marginRight: 12 }}>⚠️</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: 'bold', color: '#E65100', fontSize: 16 }}>Outstanding Balance</Text>
+              <Text style={{ color: '#E65100', fontSize: 14 }}>You owe ₦{totalOutstanding.toLocaleString()}</Text>
+            </View>
+            <Text style={{ color: '#E65100', fontSize: 20 }}>→</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Stat pills */}
         <View style={styles.statsGrid}>
           <View style={styles.statCardNew}>
@@ -1823,6 +1869,26 @@ export default function ShopScreen() {
         <TouchableOpacity style={styles.saveButton} onPress={saveNotifPrefs} disabled={savingNotifPrefs}>
           {savingNotifPrefs ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveButtonText}>💾 Save Preferences</Text>}
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.settingsCard}>
+        <Text style={styles.settingsCardTitle}>💵 Payments & Debt</Text>
+        <Text style={{ fontSize: 24, fontWeight: '700', color: totalOutstanding > 0 ? '#E65100' : '#2ECC71', marginVertical: 12 }}>
+          Owed: ₦{totalOutstanding.toLocaleString()}
+        </Text>
+        
+        <Text style={{ fontWeight: '600', marginTop: 16, marginBottom: 8 }}>Recent Payments</Text>
+        {payments.length === 0 ? (
+          <Text style={{ color: '#999', fontSize: 13 }}>No payments recorded yet.</Text>
+        ) : (
+          payments.map(p => (
+            <View key={p._id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderColor: '#eee' }}>
+              <Text style={{ fontWeight: 'bold', fontSize: 15 }}>₦{p.amount.toLocaleString()}</Text>
+              <Text style={{ fontSize: 12, color: '#666' }}>{p.method.toUpperCase()} • {new Date(p.createdAt).toLocaleDateString()}</Text>
+              {p.reference ? <Text style={{ fontSize: 12, color: '#999' }}>Ref: {p.reference}</Text> : null}
+            </View>
+          ))
+        )}
       </View>
 
       <View style={styles.settingsCard}>
