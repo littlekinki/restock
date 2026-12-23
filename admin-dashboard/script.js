@@ -785,24 +785,60 @@ async function loadAllOrders() {
                 return;
             }
 
-            document.getElementById('ordersList').innerHTML = ordersList.slice(0, 20).map(order => `
+            // Save the full list so the toggle can look up items
+            window._adminOrders = ordersList;
+
+            document.getElementById('ordersList').innerHTML = ordersList.slice(0, 20).map(order => {
+                const itemsHtml = (order.items && order.items.length > 0)
+                    ? order.items.map(item => `
+                        <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed #E9ECEF;">
+                            <span>${item.productName || 'Product'}</span>
+                            <span>${item.quantity || 0} × ₦${(item.price || 0).toLocaleString()} = ₦${((item.price || 0) * (item.quantity || 0)).toLocaleString()}</span>
+                        </div>
+                    `).join('')
+                    : '<p style="color:#999; font-size:13px;">No item data</p>';
+
+                const totalUnits = (order.items || []).reduce((sum, i) => sum + (i.quantity || 0), 0);
+
+                return `
                 <div class="user-card">
-                    <div class="user-info">
-                        <span class="user-name">#${order._id.slice(-6).toUpperCase()}</span>
-                        <span class="user-phone">🏪 ${order.shopId?.businessName || 'Unknown Shop'}</span>
-                        <span class="user-phone">📦 ${order.distributorId?.businessName || 'Unknown Distributor'}</span>
-                        <span class="user-address">📅 ${new Date(order.createdAt).toLocaleDateString()}</span>
+                    <div class="user-card-header" style="cursor:pointer;" onclick="toggleAdminOrderItems('${order._id}')">
+                        <div class="user-info">
+                            <span class="user-name">#${order._id.slice(-6).toUpperCase()}</span>
+                            <span class="user-phone">🏪 ${order.shopId?.businessName || 'Unknown Shop'}</span>
+                            <span class="user-phone">📦 ${order.distributorId?.businessName || 'Unknown Distributor'}</span>
+                            <span class="user-address">📅 ${new Date(order.createdAt).toLocaleDateString()}</span>
+                        </div>
+                        <div class="user-meta">
+                            <span class="user-status ${order.status === 'delivered' ? 'active' : 'inactive'}">${order.status?.toUpperCase()}</span>
+                            <span class="user-stat">💰 ₦${order.total?.toLocaleString() || 0}</span>
+                            <span class="user-stat" style="font-size:11px; color:#6C757D;">${totalUnits} item${totalUnits === 1 ? '' : 's'}</span>
+                            <span class="expand-toggle" id="order-arrow-${order._id}">▼</span>
+                        </div>
                     </div>
-                    <div class="user-meta">
-                        <span class="user-status ${order.status === 'delivered' ? 'active' : 'inactive'}">${order.status?.toUpperCase()}</span>
-                        <span class="user-stat">💰 ₦${order.total?.toLocaleString() || 0}</span>
+                    <div id="order-items-${order._id}" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid #E9ECEF;">
+                        ${itemsHtml}
                     </div>
                 </div>
-            `).join('');
+                `;
+            }).join('');
         }
     } catch (error) {
         console.error('Error loading orders:', error);
         document.getElementById('ordersList').innerHTML = '<p style="text-align:center;color:var(--gray-500);">Failed to load orders</p>';
+    }
+}
+
+function toggleAdminOrderItems(orderId) {
+    const details = document.getElementById(`order-items-${orderId}`);
+    const arrow = document.getElementById(`order-arrow-${orderId}`);
+    if (!details) return;
+    if (details.style.display === 'none') {
+        details.style.display = 'block';
+        if (arrow) arrow.innerText = '▲';
+    } else {
+        details.style.display = 'none';
+        if (arrow) arrow.innerText = '▼';
     }
 }
 
