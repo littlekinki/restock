@@ -30,17 +30,20 @@ router.get('/', async (req, res) => {
             }
         });
 
-        // 3. Setup Fuse.js for fuzzy matching
         const fuse = new Fuse(allProducts, {
-            keys: ['name', 'category'],
-            threshold: 0.4, 
-            distance: 100,
-            minMatchCharLength: 2
+          keys: ['name', 'brand', 'category'],
+          threshold: 0.35,         
+          distance: 100,
+          minMatchCharLength: 2,
+          includeScore: true,       
         });
 
-        // 4. Search
         const result = fuse.search(query);
-        const matchedProducts = result.map(r => r.item);
+
+        
+        const matchedProducts = result
+          .filter(r => r.score !== undefined && r.score <= 0.4)
+          .map(r => r.item);
 
         res.json({ success: true, products: matchedProducts });
     } catch (error) {

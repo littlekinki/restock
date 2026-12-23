@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import {
   Modal,
   Switch,
   Image,
+  BackHandler,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Rating } from '@kolking/react-native-rating';
@@ -65,6 +66,9 @@ export default function ShopScreen() {
   const [shopSearch, setShopSearch] = useState('');
   const [shopResults, setShopResults] = useState([]);
   const [shopSearched, setShopSearched] = useState(false);
+  const [selectedBrand, setSelectedBrand] = useState(null);
+  const [showAllBrands, setShowAllBrands] = useState(false);
+  const [activeFilter, setActiveFilter] = useState('all');
   const [cart, setCart] = useState([]);
   const [realDeliveryFee, setRealDeliveryFee] = useState(0);
   const [loadingFee, setLoadingFee] = useState(false);
@@ -120,6 +124,50 @@ export default function ShopScreen() {
     if (userData) setUser(JSON.parse(userData));
   };
 
+  useEffect(() => {
+    const onBackPress = () => {
+      // 1. If any modal is open, close it first
+      if (showCartModal) { setShowCartModal(false); return true; }
+      if (showRequestModal) { setShowRequestModal(false); return true; }
+      if (showNotificationsModal) { setShowNotificationsModal(false); return true; }
+      if (showAiModal) { setShowAiModal(false); return true; }
+      if (showRatingModal) { setShowRatingModal(false); return true; }
+      if (showConfirmModal) { setShowConfirmModal(false); return true; }
+      if (showChat) { setShowChat(false); return true; }
+
+      // 2. If in Shop with a brand/filter/search active, clear it
+      if (activeTab === 'shop') {
+        if (selectedBrand || activeFilter !== 'all' || shopSearched) {
+          setSelectedBrand(null);
+          setActiveFilter('all');
+          setShopSearch('');
+          setShopSearched(false);
+          setShopResults([]);
+          return true;
+        }
+        // If already showing all products, go back to Dashboard tab
+        setActiveTab('dashboard');
+        return true;
+      }
+
+      // 3. If on another tab, go back to Dashboard
+      if (activeTab !== 'dashboard') {
+        setActiveTab('dashboard');
+        return true;
+      }
+
+      // 4. On Dashboard → let the system handle it (exits app)
+      return false;
+    };
+
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [
+    activeTab, selectedBrand, activeFilter, shopSearched,
+    showCartModal, showRequestModal, showNotificationsModal,
+    showAiModal, showRatingModal, showConfirmModal, showChat,
+  ]);
+
   // ✅ Auto-update delivery fee whenever the cart changes
   useEffect(() => {
     if (cart.length > 0) {
@@ -158,6 +206,59 @@ export default function ShopScreen() {
       setRefreshing(false);
     }
   };
+
+  // ============================================================
+  // BRANDS + STOREFRONT FILTERS
+  // ============================================================
+  const brandOf = (p) =>
+    (p.brand && p.brand.trim()) ||
+    ((p.name || '').trim().split(/\s+/)[0] || '').toUpperCase();
+
+  const brands = useMemo(() => {
+    const map = new Map();
+    (products || []).forEach((p) => {
+      const brandName = brandOf(p).toUpperCase();
+      if (!brandName) return;
+      if (!map.has(brandName)) {
+        map.set(brandName, { name: brandName, count: 1, image: p.image });
+      } else {
+        const b = map.get(brandName);
+        b.count += 1;
+        if (!b.image && p.image) b.image = p.image;
+      }
+    });
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }, [products]);
+
+  const displayedProducts = useMemo(() => {
+    let list = [...(products || [])];
+
+    // If a search was run, use search results
+    if (shopSearched) {
+      if (shopResults.length === 0) return [];
+      list = shopResults;
+    }
+
+    // Brand filter
+    if (selectedBrand) {
+      list = list.filter((p) => brandOf(p).toUpperCase() === selectedBrand);
+    }
+
+    // Quick action filters
+    if (activeFilter === 'new') {
+      list = list.filter(
+        (p) =>
+          p.createdAt &&
+          Date.now() - new Date(p.createdAt).getTime() < 30 * 24 * 60 * 60 * 1000
+      );
+    } else if (activeFilter === 'popular') {
+      list = [...list].sort((a, b) => (b.orderCount || 0) - (a.orderCount || 0));
+    } else if (activeFilter === 'favorites' || activeFilter === 'buyagain') {
+      list = list.slice(0, 10);
+    }
+
+    return list;
+  }, [products, shopResults, shopSearched, selectedBrand, activeFilter]);
 
   // ============================================================
   // SEARCH PRODUCTS (in Shop tab)
@@ -1606,184 +1707,223 @@ export default function ShopScreen() {
   // RENDER SHOP TAB (Browse + search + add to cart)
   // ============================================================
   const renderShop = () => {
-    // Group results by distributor
-    const grouped = {};
-    shopResults.forEach(p => {
-      const key = p.distributorId;
-      if (!grouped[key]) {
-        grouped[key] = {
-          distributorId: key,
-          distributorName: p.distributorName,
-          products: [],
-        };
-      }
-      grouped[key].products.push(p);
-    });
-    const groups = Object.values(grouped);
+   return (
+     <>
+       {/* Top bar: search + bell + cart */}
+       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, gap: 8 }}>
+         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.white, borderRadius: 12, paddingHorizontal: 12, height: 44, borderWidth: 1, borderColor: COLORS.lightGray }}>
+           <Text style={{ fontSize: 16, marginRight: 8 }}>🔍</Text>
+           <TextInput
+             style={{ flex: 1, fontSize: 14, color: COLORS.primary }}
+             placeholder="Search products..."
+             placeholderTextColor="#ADB5BD"
+             value={shopSearch}
+             onChangeText={(text) => {
+               setShopSearch(text);
+               setSelectedBrand(null);
+               setActiveFilter('all');
+               runShopSearch(text);
+             }}
+             onSubmitEditing={() => runShopSearch(shopSearch)}
+             returnKeyType="search"
+           />
+         </View>
+         <TouchableOpacity onPress={openNotifications} style={{ padding: 6 }}>
+           <Text style={{ fontSize: 22 }}>🔔</Text>
+           {unreadCount > 0 && (
+             <View style={styles.heroBellBadge}>
+               <Text style={styles.heroBellBadgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+             </View>
+           )}
+         </TouchableOpacity>
+         <TouchableOpacity onPress={() => setShowCartModal(true)} style={{ padding: 6 }}>
+           <Text style={{ fontSize: 22 }}>🛒</Text>
+           {getCartCount() > 0 && (
+             <View style={styles.tabBadge}>
+               <Text style={styles.tabBadgeText}>{getCartCount() > 99 ? '99+' : getCartCount()}</Text>
+             </View>
+           )}
+         </TouchableOpacity>
+       </View>
 
-    return (
-      <>
-        <Text style={styles.title}>🛒 Shop Now</Text>
-        <Text style={styles.subtitle}>Search products from distributors.</Text>
+       {/* Banner */}
+       <View style={{ marginHorizontal: 16, marginTop: 8, borderRadius: 14, overflow: 'hidden', height: 110, backgroundColor: COLORS.primary, justifyContent: 'center', alignItems: 'center' }}>
+         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>Restock Deals</Text>
+         <Text style={{ color: '#A8D5BA', fontSize: 12, marginTop: 4 }}>Wholesale prices for your shop</Text>
+       </View>
 
-        {getCartCount() > 0 && (
-          <TouchableOpacity
-            style={styles.viewCartButton}
-            onPress={() => setShowCartModal(true)}>
-          >
-            <Text style={styles.viewCartButtonText}>
-              🛒 View Cart ({getCartCount()} {getCartCount() === 1 ? 'item' : 'items'}) — ₦{getCartTotal().toLocaleString()}
-            </Text>
-          </TouchableOpacity>
-        )}
+       {/* Quick actions */}
+       <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 16, paddingVertical: 18 }}>
+         {[
+           { key: 'new', icon: '🆕', label: 'New Arrivals' },
+           { key: 'favorites', icon: '❤️', label: 'Favorites' },
+           { key: 'buyagain', icon: '🔁', label: 'Buy Again' },
+           { key: 'popular', icon: '🔥', label: 'Popular' },
+         ].map((item) => (
+           <TouchableOpacity
+             key={item.key}
+             style={{ alignItems: 'center', width: 76 }}
+             onPress={() => {
+               setSelectedBrand(null);
+               setShopSearched(false);
+               setActiveFilter(item.key);
+             }}
+           >
+             <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: activeFilter === item.key ? COLORS.primary : COLORS.white, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: COLORS.lightGray }}>
+               <Text style={{ fontSize: 22 }}>{item.icon}</Text>
+             </View>
+             <Text style={{ fontSize: 11, color: COLORS.gray, marginTop: 6, textAlign: 'center' }}>{item.label}</Text>
+           </TouchableOpacity>
+         ))}
+       </View>
 
-        {/* Search input */}
-        <View style={styles.searchContainer}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="🔍 Search (e.g., Indomie, Peak Milk)"
-            placeholderTextColor="#ADB5BD"
-            value={shopSearch}
-            onChangeText={(text) => {
-              setShopSearch(text);
-              // Auto-search as they type
-              runShopSearch(text); 
-            }}
-            onSubmitEditing={() => runShopSearch(shopSearch)}
-            returnKeyType="search"
-          />
-        </View>
+       {/* Brands */}
+       <View style={{ paddingHorizontal: 16 }}>
+         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+           <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.primary }}>Brands ({brands.length})</Text>
+           {brands.length > 4 && (
+             <TouchableOpacity onPress={() => setShowAllBrands((v) => !v)}>
+               <Text style={{ fontSize: 13, color: COLORS.secondary, fontWeight: '600' }}>{showAllBrands ? 'Show Less' : 'View All'}</Text>
+             </TouchableOpacity>
+           )}
+         </View>
+         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
+           {(showAllBrands ? brands : brands.slice(0, 4)).map((b) => (
+             <TouchableOpacity
+               key={b.name}
+               style={{ width: 92, marginRight: 12, alignItems: 'center' }}
+               onPress={() => {
+                 setSelectedBrand(selectedBrand === b.name ? null : b.name);
+                 setShopSearched(false);
+                 setActiveFilter('all');
+               }}
+             >
+               <View style={{ width: 72, height: 72, borderRadius: 14, backgroundColor: COLORS.white, borderWidth: 1, borderColor: selectedBrand === b.name ? COLORS.primary : COLORS.lightGray, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
+                 {b.image ? (
+                   <Image source={{ uri: b.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                 ) : (
+                   <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.primary }}>{b.name.slice(0, 2)}</Text>
+                 )}
+               </View>
+               <Text numberOfLines={2} style={{ fontSize: 11, color: COLORS.gray, marginTop: 6, textAlign: 'center' }}>{b.name}</Text>
+             </TouchableOpacity>
+           ))}
+         </ScrollView>
+       </View>
 
-        {/* AI upload button */}
-        <TouchableOpacity
-          style={styles.aiUploadButton}
-          onPress={showUploadOptions}
-          disabled={uploadingAi}
-        >
-          {uploadingAi ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Text style={styles.aiUploadEmoji}>📷</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.aiUploadTitle}>Upload Shopping List</Text>
-                <Text style={styles.aiUploadSubtitle}>
-                  Snap a photo — AI will find the products
-                </Text>
-              </View>
-            </>
-          )}
-        </TouchableOpacity>
+       {/* AI upload button — kept from your original */}
+       <TouchableOpacity
+         style={[styles.aiUploadButton, { marginHorizontal: 16 }]}
+         onPress={showUploadOptions}
+         disabled={uploadingAi}
+       >
+         {uploadingAi ? (
+           <ActivityIndicator color="#FFFFFF" />
+         ) : (
+           <>
+             <Text style={styles.aiUploadEmoji}>📷</Text>
+             <View style={{ flex: 1 }}>
+               <Text style={styles.aiUploadTitle}>Upload Shopping List</Text>
+               <Text style={styles.aiUploadSubtitle}>Snap a photo — AI will find the products</Text>
+             </View>
+           </>
+         )}
+       </TouchableOpacity>
 
-        {/* Popular chips */}
-        <View style={styles.chipRow}>
-          {['Indomie', 'Peak Milk', 'Gino', 'Cadbury', 'Rice', 'Sugar'].map(tag => (
-            <TouchableOpacity
-              key={tag}
-              style={styles.chip}
-              onPress={() => runShopSearch(tag)}
-            >
-              <Text style={styles.chipText}>{tag}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+       {(selectedBrand || activeFilter !== 'all' || shopSearched) && (
+         <TouchableOpacity
+           onPress={() => {
+             setSelectedBrand(null);
+             setActiveFilter('all');
+             setShopSearch('');
+             setShopSearched(false);
+             setShopResults([]);
+           }}
+           style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12, alignSelf: 'flex-start' }}
+         >
+           <Text style={{ fontSize: 14, color: COLORS.primary, fontWeight: '700' }}>← Back to all products</Text>
+         </TouchableOpacity>
+       )}
 
-        {/* Results */}
-        {!shopSearched ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>🔍 Search for products</Text>
-            <Text style={styles.emptyText}>
-              {products.length > 0
-                ? `${products.length} products available. Search or tap a tag above.`
-                : 'Loading products...'}
-            </Text>
-          </View>
-        ) : shopResults.length === 0 ? (
-          <View style={styles.noResultsCard}>
-            <Text style={styles.noResultsEmoji}>🔍</Text>
-            <Text style={styles.noResultsTitle}>Product Not Available</Text>
-            <Text style={styles.noResultsText}>
-              We couldn't find "{shopSearch}" from any distributor.
-            </Text>
-            <Text style={styles.noResultsSubtext}>
-              Would you like us to find it for you?
-            </Text>
-            <TouchableOpacity
-              style={styles.requestButton}
-              onPress={openRequestModal}
-            >
-              <Text style={styles.requestButtonText}>📝 Request This Product</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          groups.map(group => (
-            <View key={group.distributorId} style={styles.section}>
-              <Text style={styles.sectionTitle}>🏪 {group.distributorName}</Text>
+       {/* All Products grid */}
+       <View style={{ paddingHorizontal: 16, paddingBottom: 120 }}>
+         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 12 }}>
+           <Text style={{ fontSize: 16, fontWeight: '700', color: COLORS.primary }}>
+             {selectedBrand ? `${selectedBrand} Products` : shopSearched ? `Search Results (${displayedProducts.length})` : `All Products (${displayedProducts.length})`}
+           </Text>
+           {(selectedBrand || activeFilter !== 'all' || shopSearched) && (
+             <TouchableOpacity onPress={() => { setSelectedBrand(null); setActiveFilter('all'); setShopSearch(''); setShopSearched(false); setShopResults([]); }}>
+               <Text style={{ fontSize: 13, color: COLORS.pending, fontWeight: '600' }}>Clear filter</Text>
+             </TouchableOpacity>
+           )}
+         </View>
 
-                            {group.products.map((product, idx) => {
-                const sizeDisplay = product.size ? ` • ${product.size}` : '';
-                const unitDisplay = product.unit ? ` / ${product.unit}` : '';
-                return (
-                  <View key={idx} style={styles.productRow}>
-                    {product.image && (
-                      <Image 
-                        source={{ uri: product.image }} 
-                        style={{ width: 50, height: 50, borderRadius: 8, marginRight: 12 }} 
-                      />
-                    )}
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.productName}>
-                        {product.name}{sizeDisplay}{unitDisplay}
-                      </Text>
-                      <Text style={styles.productStock}>
-                        {product.stock || 0} in stock
-                      </Text>
-                    </View>
-                    <Text style={styles.productPrice}>
-                      ₦{product.price?.toLocaleString() || 0}
-                    </Text>
-                    {(() => {
-                      const cartItem = getCartItem(product._id, product.distributorId);
-                      const qty = cartItem ? cartItem.quantity : 0;
-
-                      if (qty > 0) {
-                        return (
-                          <View style={styles.qtyControl}>
-                            <TouchableOpacity
-                              style={styles.qtyBtn}
-                              onPress={() => updateCartQty(product._id, product.distributorId, -1)}
-                            >
-                              <Text style={styles.qtyBtnText}>−</Text>
-                            </TouchableOpacity>
-                            <Text style={styles.qtyValue}>{qty}</Text>
-                            <TouchableOpacity
-                              style={styles.qtyBtn}
-                              onPress={() => updateCartQty(product._id, product.distributorId, 1)}
-                            >
-                              <Text style={styles.qtyBtnText}>+</Text>
-                            </TouchableOpacity>
-                          </View>
-                        );
-                      }
-
-                      return (
-                        <TouchableOpacity
-                          style={styles.addButton}
-                          onPress={() => addToCart(product)}
-                        >
-                          <Text style={styles.addButtonText}>+ Add</Text>
-                        </TouchableOpacity>
-                      );
-                    })()}
-                  </View>
-                );
-              })}
-            </View>
-          ))
-        )}
-      </>
-    );
-  };
+         {displayedProducts.length === 0 ? (
+           <View style={{ alignItems: 'center', paddingVertical: 40 }}>
+             <Text style={{ fontSize: 36 }}>🔍</Text>
+             <Text style={{ fontSize: 15, color: COLORS.gray, marginTop: 12, textAlign: 'center' }}>
+               {shopSearch ? `No products found for "${shopSearch}"` : 'No products available yet'}
+             </Text>
+             {shopSearch ? (
+               <TouchableOpacity
+                 style={{ marginTop: 16, backgroundColor: COLORS.primary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 }}
+                 onPress={openRequestModal}
+               >
+                 <Text style={{ color: '#fff', fontWeight: '600' }}>📝 Request this product</Text>
+               </TouchableOpacity>
+             ) : null}
+           </View>
+         ) : (
+           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+             {displayedProducts.map((product, idx) => {
+               const cartItem = getCartItem(product._id, product.distributorId);
+               const qty = cartItem ? cartItem.quantity : 0;
+               return (
+                 <View key={product._id || idx} style={{ width: '48%', backgroundColor: COLORS.white, borderRadius: 14, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: COLORS.lightGray }}>
+                   <View style={{ height: 110, borderRadius: 10, backgroundColor: COLORS.background, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
+                     {product.image ? (
+                       <Image source={{ uri: product.image }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                     ) : (
+                       <Text style={{ fontSize: 28 }}>📦</Text>
+                     )}
+                   </View>
+                   <Text numberOfLines={2} style={{ fontSize: 12, fontWeight: '600', color: COLORS.primary, marginTop: 8, minHeight: 32 }}>{product.name}</Text>
+                   {product.size ? <Text style={{ fontSize: 10, color: COLORS.gray, marginTop: 2 }}>{product.size}</Text> : null}
+                   <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.secondary, marginTop: 4 }}>₦{(product.price || 0).toLocaleString()}</Text>
+                   <Text style={{ fontSize: 10, color: COLORS.gray, marginTop: 2 }}>{product.distributorName}</Text>
+                   {product.stock !== undefined ? (
+                     <Text style={{ fontSize: 10, color: product.stock > 0 ? '#1B5E20' : '#C62828', marginTop: 2 }}>
+                       {product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
+                     </Text>
+                   ) : null}
+                   {qty > 0 ? (
+                     <View style={[styles.qtyControl, { marginTop: 8, justifyContent: 'center' }]}>
+                       <TouchableOpacity style={styles.qtyBtn} onPress={() => updateCartQty(product._id, product.distributorId, -1)}>
+                         <Text style={styles.qtyBtnText}>−</Text>
+                       </TouchableOpacity>
+                       <Text style={styles.qtyValue}>{qty}</Text>
+                       <TouchableOpacity style={styles.qtyBtn} onPress={() => updateCartQty(product._id, product.distributorId, 1)}>
+                         <Text style={styles.qtyBtnText}>+</Text>
+                       </TouchableOpacity>
+                     </View>
+                   ) : (
+                     <TouchableOpacity
+                       style={{ marginTop: 8, backgroundColor: COLORS.primary, borderRadius: 8, paddingVertical: 8, alignItems: 'center' }}
+                       onPress={() => addToCart(product)}
+                       disabled={product.stock !== undefined && product.stock <= 0}
+                     >
+                       <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Add to Cart</Text>
+                     </TouchableOpacity>
+                   )}
+                 </View>
+               );
+             })}
+           </View>
+         )}
+       </View>
+     </>
+   );
+ };
 
   // ============================================================
   // RENDER SETTINGS
@@ -2963,6 +3103,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
+  
   tabBadge: {
     position: 'absolute',
     top: -4,

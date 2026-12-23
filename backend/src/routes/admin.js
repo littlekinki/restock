@@ -145,7 +145,7 @@ router.get('/distributors/:id/products', auth, adminOnly, async (req, res) => {
 // ============================================================
 router.post('/distributors/:id/products', auth, adminOnly, async (req, res) => {
   try {
-    const { name, category, price, unit, size, stock } = req.body;
+    const { name, brand, category, price, unit, size, stock } = req.body;
 
     if (!name || price === undefined || stock === undefined) {
       return res.status(400).json({
@@ -161,6 +161,7 @@ router.post('/distributors/:id/products', auth, adminOnly, async (req, res) => {
 
     const newProduct = {
       name: String(name).trim(),
+      brand: brand || '',
       category: category || 'Other',
       price: Number(price) || 0,
       unit: unit || 'carton',
@@ -192,7 +193,7 @@ router.post('/distributors/:id/products', auth, adminOnly, async (req, res) => {
 router.put('/distributors/:id/products/:index', auth, adminOnly, async (req, res) => {
   try {
     const index = parseInt(req.params.index);
-    const { name, category, price, unit, size, stock } = req.body;
+    const { name, brand, category, price, unit, size, stock } = req.body;
 
     const distributor = await Distributor.findById(req.params.id);
     if (!distributor) {
@@ -205,6 +206,7 @@ router.put('/distributors/:id/products/:index', auth, adminOnly, async (req, res
 
     distributor.products[index] = {
       name: String(name || distributor.products[index].name).trim(),
+      brand: brand !== undefined ? brand : (distributor.products[index].brand || ''),
       category: category || distributor.products[index].category,
       price: Number(price !== undefined ? price : distributor.products[index].price),
       unit: unit || distributor.products[index].unit,

@@ -17,6 +17,7 @@ const distributorSchema = new mongoose.Schema({
   },
   products: [{
     name: { type: String, required: true },
+    brand: { type: String, default: '' },
     category: { type: String },
     price: { type: Number, required: true },
     unit: { type: String, enum: ['kg', 'g', 'carton', 'pack', 'piece', 'litre', 'ml'], default: 'piece' },

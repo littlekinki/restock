@@ -1285,6 +1285,7 @@ async function adminAddProduct() {
     }
 
     const name = document.getElementById('apName').value.trim();
+    const brand = document.getElementById('apBrand').value.trim();
     const category = document.getElementById('apCategory').value;
     const price = document.getElementById('apPrice').value;
     const unit = document.getElementById('apUnit').value;
@@ -1323,7 +1324,7 @@ async function adminAddProduct() {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                name, category, price: Number(price), unit, size, stock: Number(stock), image: base64Image
+                name, brand, category, price: Number(price), unit, size, stock: Number(stock), image: base64Image
             })
         });
 
@@ -1403,6 +1404,7 @@ async function saveEditedProduct() {
     if (!currentDistributorId || editingProductIndex === null) return;
 
     const name = document.getElementById('epName').value.trim();
+    const brand = document.getElementById('apBrand').value.trim();
     const category = document.getElementById('epCategory').value;
     const price = document.getElementById('epPrice').value;
     const unit = document.getElementById('epUnit').value;
@@ -1443,8 +1445,8 @@ async function saveEditedProduct() {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                name, category, price, unit, size, stock,
-                image: base64Image // This will now definitely be the Base64 string
+                name, brand, category, price, unit, size, stock,
+                image: base64Image 
             })
         });
 
